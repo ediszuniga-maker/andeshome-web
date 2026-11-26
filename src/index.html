@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AndesHome | Agenda de andenes</title>
+<meta name="description" content="Agenda de entregas y retiros para el centro de distribución AndesHome Pudahuel.">
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<header class="top"><div class="wrap masthead"><a class="brand" href="#inicio"><span class="monogram" aria-hidden="true"><i></i><b></b><i></i></span><span>AndesHome<small>CD San Bernardo</small></span></a><nav aria-label="Secciones"><a href="#agenda">Agenda</a><a href="#patio">Patio</a><a href="#contacto">Contacto</a><a class="worker-link" id="worker-link" href="#trabajadores">Trabajadores</a></nav></div></header>
+<main class="wrap" id="inicio">
+  <div id="carrier-view">
+  <section class="hero" id="contacto">
+    <p class="eyebrow">CENTRO DE DISTRIBUCIÓN SAN BERNARDO</p>
+    <h1><span>Contacto</span> y andenes</h1>
+    <p>Consulta la ubicación del centro de distribución y programa la entrega o el retiro de mercadería.</p>
+  </section>
+  <div class="overview contact-cards" aria-label="Datos de contacto">
+    <article class="overview-card"><span class="contact-icon" aria-hidden="true">☎</span><strong>+56 2 0000 0147</strong><span>Teléfono de atención</span></article>
+    <article class="overview-card"><span class="contact-icon" aria-hidden="true">@</span><strong>andenes@andeshome.example</strong><span>Correo de coordinación logística</span></article>
+    <a class="overview-card" href="https://www.google.com/maps/search/?api=1&amp;query=Duoc+UC+San+Bernardo+Freire+857" target="_blank" rel="noopener"><span class="contact-icon" aria-hidden="true">⌖</span><strong>Freire 857, San Bernardo</strong><span>Abrir ubicación en Google Maps</span></a>
+  </div>
+  <div class="info-band"><span id="available-count">—</span><span><strong id="queue-total">—</strong> camiones en espera</span><span>Hora de Santiago <strong id="clock">–:–</strong></span></div>
+  <div class="layout contact-layout">
+    <section class="location" aria-labelledby="map-title">
+      <p class="eyebrow">CÓMO LLEGAR</p><h2 id="map-title">Ubicación</h2>
+      <p>Duoc UC San Bernardo, Freire 857.</p>
+      <iframe title="Mapa de Duoc UC San Bernardo" src="https://maps.google.com/maps?q=Duoc%20UC%20San%20Bernardo%20Freire%20857&amp;output=embed" loading="lazy" referrerpolicy="no-referrer"></iframe>
+      <a href="https://www.google.com/maps/search/?api=1&amp;query=Duoc+UC+San+Bernardo+Freire+857" target="_blank" rel="noopener">Ver mapa ampliado</a>
+    </section>
+    <section class="panel schedule" id="agenda" aria-labelledby="agenda-title">
+      <div class="section-top"><h2 id="agenda-title">Programación de andén</h2><span>Bloques de 45 min</span></div>
+      <form id="booking">
+        <fieldset><legend>Tipo de movimiento</legend><div class="types"><label><input type="radio" name="type" value="Entrega" checked><span>Entrega de mercadería</span></label><label><input type="radio" name="type" value="Retiro"><span>Retiro de mercadería</span></label></div></fieldset>
+        <fieldset><legend>Día</legend><div class="dates" id="dates"></div></fieldset>
+        <fieldset><legend>Andén</legend><div class="choices" id="dock-select"></div></fieldset>
+        <fieldset><legend>Horario</legend><div class="choices hours" id="slots"></div><p class="hint" id="slot-note"></p></fieldset>
+        <div class="details"><label>Patente<input name="plate" required maxlength="12" placeholder="Ej. AB-CD-12" autocomplete="off"></label><label>Orden de compra o guía de despacho<input name="reference" required maxlength="32" placeholder="Ej. OC-1048"></label></div>
+        <div class="summary"><p id="summary">Selecciona un horario.</p><button class="primary" type="submit" id="reserve" disabled>Confirmar reserva</button></div>
+        <p id="booking-message" class="message" role="status"></p>
+      </form>
+    </section>
+  </div>
+    <section class="panel patio" id="patio" aria-labelledby="patio-title">
+      <div class="section-top"><h2 id="patio-title">Estado del patio</h2><span class="live">Actualización automática</span></div>
+      <p class="intro">Consulta la disponibilidad de cada andén y los tiempos estimados de atención según la ocupación y la fila de espera.</p>
+      <div id="docks" class="dock-list"></div>
+      <p class="hint">Si la atención supera el bloque reservado, la proyección añade 15 minutos al tiempo estimado de liberación.</p>
+    </section>
+  </div>
+  <div id="trabajadores" hidden>
+    <section class="hero worker-hero">
+      <p class="eyebrow">OPERACIONES · CD SAN BERNARDO</p>
+      <h1><span>Panel</span> de trabajadores</h1>
+      <p>Administra la programación de andenes y registra los ingresos, la atención y las salidas.</p>
+      <a href="#patio">Consultar patio</a>
+    </section>
+    <section class="panel login-panel" id="staff-login" aria-labelledby="login-title">
+      <h2 id="login-title">Iniciar sesión</h2>
+      <form id="login-form">
+        <div class="details"><label>Usuario<input name="username" autocomplete="username" required></label><label>Contraseña<input name="password" type="password" autocomplete="current-password" required></label></div>
+        <button class="primary" type="submit">Ingresar</button>
+        <p id="login-message" class="message" role="status"></p>
+      </form>
+    </section>
+    <div id="staff-tools" hidden>
+    <div class="staff-toolbar"><span>Sesión de operaciones</span><button class="action" id="logout" type="button">Cerrar sesión</button></div>
+    <div class="overview" aria-label="Resumen de operaciones">
+      <article class="overview-card"><span class="card-label">Camiones dentro</span><strong id="inside-count">—</strong><span>En patio o en atención</span></article>
+      <article class="overview-card"><span class="card-label">Andenes ocupados</span><strong id="busy-count">—</strong><span>Camiones en atención</span></article>
+      <article class="overview-card"><span class="card-label">Mayor atraso estimado</span><strong id="delay-max">—</strong><span>Entre los vehículos en espera</span></article>
+    </div>
+    <section class="panel movements" id="movimientos" aria-labelledby="moves-title">
+    <div class="section-top"><div><h2 id="moves-title">Movimientos</h2><p class="intro">Registra la llegada, el inicio de atención y la salida.</p></div><label><span class="sr-only">Filtrar movimientos</span><select id="filter"><option value="active">Activos</option><option value="done">Finalizados</option><option value="all">Todos</option></select></label></div>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Listado de camiones"><table><thead><tr><th>Camión</th><th>Operación</th><th>Horario reservado</th><th>Estado</th><th>Atraso estimado</th><th>Acción</th></tr></thead><tbody id="movelist"></tbody></table></div>
+    <p id="ops-message" class="message" role="status"></p>
+  </section>
+  </div>
+  </div>
+  <footer><div><strong>AndesHome</strong><p>Freire 857, San Bernardo</p></div><a href="#contacto">Contacto</a><button type="button" id="reset" class="text-button" hidden>Restablecer registros</button></footer>
+</main>
+<dialog id="edit-dialog" aria-labelledby="edit-title">
+  <form id="edit-form">
+    <h2 id="edit-title">Editar horario</h2>
+    <p id="edit-reservation" class="hint"></p>
+    <div class="details"><label>Fecha<input id="edit-date" type="date" required></label><label>Horario<select id="edit-time" required></select></label></div>
+    <p class="message" id="edit-message" role="status"></p>
+    <div class="summary"><button class="action" id="edit-cancel" type="button">Cancelar</button><button class="primary" type="submit">Guardar horario</button></div>
+  </form>
+</dialog>
+</body>
+</html>
