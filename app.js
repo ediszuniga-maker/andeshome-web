@@ -249,16 +249,18 @@ function advance(id) {
 }
 
 function renderMovements(estimates) {
-  renderSwitch('staff-switch', staffType, value => {
-    staffType = value;
-    $('staff-dock').value = '';
-    render();
-  });
+  $('staff-switch').replaceChildren(...operations.map(operation => {
+    const count = rows.filter(row => row.type === operation.type && row.state === 'booked').length;
+    return choice(operation.label + ' (' + count + ' programadas)', operation.type === staffType, false, () => {
+      staffType = operation.type;
+      $('staff-dock').value = '';
+      render();
+    });
+  }));
   const filter = $('filter').value;
   const search = $('search').value.trim().toLocaleLowerCase('es-CL');
   const date = $('staff-date').value;
   const dockField = $('staff-dock');
-  const dock = dockField.value;
   const dockOptions = docks.filter(item => item.type === staffType);
   const optionsKey = staffType;
   if (dockField.dataset.operation !== optionsKey) {
@@ -270,7 +272,9 @@ function renderMovements(estimates) {
       return option;
     }));
     dockField.dataset.operation = optionsKey;
+    dockField.value = '';
   }
+  const dock = dockField.value;
   const all = rows.filter(row => row.type === staffType);
   const visible = all.filter(row => (filter === 'all' || row.state === filter) &&
     (!date || dateKey.format(row.slot) === date) &&
@@ -396,13 +400,22 @@ $('booking').addEventListener('submit', event => {
     message.textContent = 'Esta patente ya tiene una reserva que coincide con ese horario.';
     return;
   }
-  rows.push({ id: Date.now() + '-' + Math.random().toString(36).slice(2), dock: dockId, type, plate, ref, driver, channel, email, phone, slot: selected, state: 'booked' });
+  const booking = { id: Date.now() + '-' + Math.random().toString(36).slice(2), dock: dockId, type, plate, ref, driver, channel, email, phone, slot: selected, state: 'booked' };
+  const updated = [...rows, booking];
+  try {
+    localStorage.setItem(key, JSON.stringify(updated));
+  } catch {
+    message.textContent = 'No se pudo guardar tu reserva. Habilita el almacenamiento del navegador y vuelve a intentarlo.';
+    return;
+  }
+  rows = updated;
   const confirmation = 'Reserva confirmada · ' + plate + ' · ' + dockId + ' · ' + dateLabel(selected) + ' a las ' + clock.format(selected);
   event.currentTarget.elements.plate.value = '';
   event.currentTarget.elements.reference.value = '';
   for (const field of ['driver', 'email', 'phone']) event.currentTarget.elements[field].value = '';
   selected = null;
-  save(confirmation, 'booking-message');
+  message.textContent = confirmation;
+  render();
 });
 for (const id of ['filter', 'staff-date', 'staff-dock']) $(id).addEventListener('change', render);
 $('search').addEventListener('input', render);
@@ -422,6 +435,14 @@ window.addEventListener('storage', event => {
 try {
   if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify(rows));
 } catch {}
+function showRecentBookings() {
+  rows = read();
+  const recent = rows.findLast(row => row.state === 'booked');
+  if (recent) staffType = recent.type;
+  $('filter').value = 'all';
+  for (const id of ['staff-date', 'staff-dock', 'search']) $(id).value = '';
+}
+
 function showView() {
   const hash = window.location.hash;
   const staff = hash === '#trabajadores' || hash === '#movimientos';
@@ -499,6 +520,7 @@ $('login-form').addEventListener('submit', event => {
     return;
   }
   staffSession = true;
+  showRecentBookings();
   event.currentTarget.reset();
   $('login-message').textContent = '';
   showView();
@@ -620,7 +642,13 @@ $('cancel-form').addEventListener('submit', event => {
   }));
 });
 
-window.addEventListener('hashchange', showView);
+window.addEventListener('hashchange', () => {
+  if (window.location.hash === '#trabajadores' && staffSession) {
+    showRecentBookings();
+    render();
+  }
+  showView();
+});
 showView();
 render();
 setInterval(render, 15000);
