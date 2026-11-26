@@ -1,10 +1,33 @@
-import { copyFile, mkdir } from "node:fs/promises";
+import { access, copyFile, mkdir } from "node:fs/promises";
 
-const output = new URL("./dist/", import.meta.url);
+const root = new URL("./", import.meta.url);
+const output = new URL("./dist/", root);
+
+async function exists(url) {
+  try {
+    await access(url);
+    return true;
+  } catch (error) {
+    if (error.code === "ENOENT") return false;
+    throw error;
+  }
+}
+
+const fromRoot = await exists(new URL("index.html", root));
+const source = fromRoot ? root : new URL("./src/", root);
+const image = await exists(new URL("recepcion.webp", source))
+  ? "recepcion.webp"
+  : "recepción.webp";
+const assets = [
+  ["index.html", "index.html"],
+  ["style.css", "style.css"],
+  ["app.js", "app.js"],
+  [image, "recepcion.webp"],
+  ["retiro.webp", "retiro.webp"]
+];
+
 await mkdir(output, { recursive: true });
-await Promise.all(
-  ["index.html", "style.css", "app.js"].map(file =>
-    copyFile(new URL("./src/" + file, import.meta.url), new URL(file, output))
-  )
-);
+await Promise.all(assets.map(([file, name]) =>
+  copyFile(new URL(file, source), new URL(name, output))
+));
 console.log("Sitio generado en dist/");
