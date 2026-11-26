@@ -97,7 +97,7 @@
     <section class="panel login-panel" id="staff-login" aria-labelledby="login-title">
       <h2 id="login-title">Iniciar sesión</h2>
       <form id="login-form">
-        <div class="details"><label>Usuario<input name="username" autocomplete="username" required></label><label>Contraseña<input name="password" type="password" autocomplete="current-password" required></label></div>
+        <div class="details"><label><span id="staff-user-label">Usuario</span><input name="username" autocomplete="username" required></label><label>Contraseña<input name="password" type="password" autocomplete="current-password" required></label></div>
         <button class="primary" type="submit">Ingresar</button>
         <p id="login-message" class="message" role="status"></p>
       </form>
@@ -149,6 +149,7 @@
       <label>Patente<input name="plate" maxlength="12" required placeholder="AB-CD-12"></label>
       <label>Orden de compra o guía de despacho<input name="reference" maxlength="32" required placeholder="OC-1048"></label>
     </div>
+    <label id="cancel-code" hidden>Código de reserva<input name="code" maxlength="36" pattern="[a-fA-F0-9-]{36}"></label>
     <div class="summary"><button class="action" id="close-cancel" type="button">Cerrar</button><button class="primary" type="submit">Buscar reserva</button></div>
     <p id="cancel-message" class="message" role="status"></p>
     <div id="cancel-results" class="cancel-results"></div>

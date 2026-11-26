@@ -34,7 +34,51 @@ function read() {
   return seed(Date.now());
 }
 
-let rows = read();
+const shared = location.protocol === 'https:';
+const supabaseUrl = 'https://xtvipvaihagaxsbqaqpj.supabase.co';
+const publicKey = 'sb_publishable_51L4yFF0iADW_HWBI5VIGg_1S4X4qjH';
+let token = null;
+let loaded = !shared;
+let bookingPending = false;
+let refreshVersion = 0;
+let rows = shared ? [] : read();
+
+async function backend(path, payload, access = token) {
+  const headers = { apikey: publicKey, 'Content-Type': 'application/json' };
+  if (access) headers.Authorization = 'Bearer ' + access;
+  const response = await fetch(supabaseUrl + path, {
+    method: 'POST', headers, body: JSON.stringify(payload)
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    const message = data.code === '23505' ? 'Ese horario ya fue reservado. Selecciona otro.' :
+      data.code === '42501' || response.status === 401 ? 'La sesión no está autorizada o venció.' :
+      data.code === 'P0001' ? data.message : 'No fue posible completar la operación. Vuelve a intentarlo.';
+    throw new Error(message);
+  }
+  return data;
+}
+
+const rpc = (action, payload = {}, access = token) =>
+  backend('/rest/v1/rpc/andeshome_api', { action, payload }, access);
+
+async function refreshShared() {
+  if (!shared) return;
+  const access = token;
+  const version = ++refreshVersion;
+  try {
+    const latest = await rpc(access ? 'staff_list' : 'public_list', {}, access);
+    if (access !== token || version !== refreshVersion) return;
+    rows = latest;
+    loaded = true;
+    render();
+  } catch (error) {
+    if (version !== refreshVersion) return;
+    if (!loaded) $('booking-message').textContent = 'No se pudo cargar la disponibilidad. Intenta recargar la página.';
+    if (access && access === token) $('ops-message').textContent = error.message;
+  }
+}
+
 let type = 'Entrega';
 let dockId = null;
 let patioType = 'Entrega';
@@ -78,7 +122,7 @@ function slotsFor(date) {
 }
 
 function available(dock, slot, now) {
-  return slot > now && !rows.some(row => row.state !== 'cancelled' && row.dock === dock && Math.abs(row.slot - slot) < block);
+  return loaded && slot > now && !rows.some(row => row.state !== 'cancelled' && row.dock === dock && Math.abs(row.slot - slot) < block);
 }
 
 function forecast(dock, now) {
@@ -185,7 +229,7 @@ function renderBooking(now, estimates) {
   $('slot-note').textContent = times.some(hasSlot)
     ? 'Los horarios desactivados ya pasaron o no tienen andenes disponibles.'
     : 'No hay horarios disponibles para esta fecha.';
-  $('reserve').disabled = selected === null || dockId === null;
+  $('reserve').disabled = bookingPending || selected === null || dockId === null;
   const freeAt = estimates.get(dockId)?.freeAt;
   $('summary').textContent = selected === null ? 'Selecciona un horario.' : dockId === null ? 'Selecciona un andén disponible.' :
     [operations.find(item => item.type === type).label, dockId, dateLabel(selected), clock.format(selected),
@@ -224,9 +268,9 @@ function renderPatio(now, estimates) {
   }));
 }
 
-function advance(id) {
+async function advance(id) {
   if (!staffSession) return;
-  rows = read();
+  if (!shared) rows = read();
   const row = rows.find(item => item.id === id);
   if (!row || ['done', 'cancelled'].includes(row.state)) return render();
   const now = Date.now();
@@ -234,6 +278,15 @@ function advance(id) {
   if (row.state === 'waiting') {
     const estimate = forecast(row.dock, now);
     if (estimate.serving || estimate.waiting[0] !== row) return render();
+  }
+  if (shared) {
+    try {
+      await rpc('advance', { id, state: row.state });
+      $('ops-message').textContent = 'Movimiento actualizado · ' + row.plate;
+    } catch (error) {
+      $('ops-message').textContent = error.message;
+    }
+    return refreshShared();
   }
   if (row.state === 'booked') {
     row.state = 'waiting';
@@ -372,9 +425,11 @@ document.querySelectorAll('[data-operation]').forEach(card => {
   card.addEventListener('click', () => chooseOperation(card.dataset.operation));
 });
 
-$('booking').addEventListener('submit', event => {
+$('booking').addEventListener('submit', async event => {
   event.preventDefault();
-  const data = new FormData(event.currentTarget);
+  if (bookingPending) return;
+  const form = event.currentTarget;
+  const data = new FormData(form);
   const plate = String(data.get('plate')).trim().toUpperCase();
   const ref = String(data.get('reference')).trim();
   const driver = String(data.get('driver')).trim();
@@ -383,7 +438,7 @@ $('booking').addEventListener('submit', event => {
   const phone = String(data.get('phone')).replace(/[^0-9]/g, '');
 
   const message = $('booking-message');
-  rows = read();
+  if (!shared) rows = read();
   if (!/^[A-Z0-9 -]+$/.test(plate) || normalized(plate).length < 4 || !ref) {
     message.textContent = 'Ingresa una patente y un número de orden de compra o guía de despacho válidos.';
     return;
@@ -396,31 +451,47 @@ $('booking').addEventListener('submit', event => {
     message.textContent = 'Ese horario ya no está disponible. Selecciona otro.';
     return render();
   }
-  if (rows.some(row => !['done', 'cancelled'].includes(row.state) && normalized(row.plate) === normalized(plate) && Math.abs(row.slot - selected) < block)) {
+  if (rows.some(row => !['done', 'cancelled'].includes(row.state) && row.plate && normalized(row.plate) === normalized(plate) && Math.abs(row.slot - selected) < block)) {
     message.textContent = 'Esta patente ya tiene una reserva que coincide con ese horario.';
     return;
   }
   const booking = { id: Date.now() + '-' + Math.random().toString(36).slice(2), dock: dockId, type, plate, ref, driver, channel, email, phone, slot: selected, state: 'booked' };
-  const updated = [...rows, booking];
-  try {
-    localStorage.setItem(key, JSON.stringify(updated));
-  } catch {
-    message.textContent = 'No se pudo guardar tu reserva. Habilita el almacenamiento del navegador y vuelve a intentarlo.';
-    return;
+  let code;
+  if (shared) {
+    bookingPending = true;
+    $('reserve').disabled = true;
+    try {
+      code = (await rpc('book', booking, null)).id;
+      rows = [...rows, booking];
+    } catch (error) {
+      message.textContent = error.message;
+      await refreshShared();
+      return;
+    } finally {
+      bookingPending = false;
+      render();
+    }
+  } else {
+    const updated = [...rows, booking];
+    try {
+      localStorage.setItem(key, JSON.stringify(updated));
+      rows = updated;
+    } catch {
+      message.textContent = 'No se pudo guardar tu reserva. Habilita el almacenamiento del navegador y vuelve a intentarlo.';
+      return;
+    }
   }
-  rows = updated;
-  const confirmation = 'Reserva confirmada · ' + plate + ' · ' + dockId + ' · ' + dateLabel(selected) + ' a las ' + clock.format(selected);
-  event.currentTarget.elements.plate.value = '';
-  event.currentTarget.elements.reference.value = '';
-  for (const field of ['driver', 'email', 'phone']) event.currentTarget.elements[field].value = '';
+  const confirmation = 'Reserva confirmada · ' + booking.plate + ' · ' + booking.dock + ' · ' + dateLabel(booking.slot) + ' a las ' + clock.format(booking.slot);
+  for (const field of ['plate', 'reference', 'driver', 'email', 'phone']) form.elements[field].value = '';
   selected = null;
-  message.textContent = confirmation;
+  message.textContent = confirmation + (code ? ' · Guarda este código para cancelar: ' + code : '');
   render();
+  await refreshShared();
 });
 for (const id of ['filter', 'staff-date', 'staff-dock']) $(id).addEventListener('change', render);
 $('search').addEventListener('input', render);
 $('reset').addEventListener('click', () => {
-  if (!staffSession) return;
+  if (!staffSession || shared) return;
   if (!confirm('¿Deseas restablecer los registros iniciales? Se perderán las reservas y cambios guardados en este navegador.')) return;
   rows = seed(Date.now());
   selected = null;
@@ -428,15 +499,15 @@ $('reset').addEventListener('click', () => {
   save('Se restablecieron los registros iniciales.', 'booking-message');
 });
 window.addEventListener('storage', event => {
-  if (event.key !== key) return;
+  if (shared || event.key !== key) return;
   rows = read();
   render();
 });
 try {
-  if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify(rows));
+  if (!shared && localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify(rows));
 } catch {}
 function showRecentBookings() {
-  rows = read();
+  if (!shared) rows = read();
   const recent = rows.findLast(row => row.state === 'booked');
   if (recent) staffType = recent.type;
   $('filter').value = 'all';
@@ -450,7 +521,7 @@ function showView() {
   $('trabajadores').hidden = !staff;
   $('staff-login').hidden = staffSession;
   $('staff-tools').hidden = !staffSession;
-  $('reset').hidden = !staff || !staffSession;
+  $('reset').hidden = shared || !staff || !staffSession;
   if (staff) $('worker-link').setAttribute('aria-current', 'page');
   else $('worker-link').removeAttribute('aria-current');
   document.getElementById(hash.slice(1))?.scrollIntoView();
@@ -495,7 +566,7 @@ function previewEdit() {
 
 function openEdit(id) {
   if (!staffSession) return;
-  rows = read();
+  if (!shared) rows = read();
   const row = rows.find(item => item.id === id && item.state === 'booked');
   if (!row) return render();
   editId = id;
@@ -507,21 +578,34 @@ function openEdit(id) {
   }));
   $('edit-dock').value = row.dock;
   $('edit-date').min = dateKey.format(Date.now());
+  if (shared) $('edit-date').max = dateKey.format(Date.now()).slice(0, 4) + '-12-31';
   $('edit-date').value = dateKey.format(Math.max(Date.now(), row.slot));
   loadEditTimes();
   $('edit-dialog').showModal();
 }
 
-$('login-form').addEventListener('submit', event => {
+$('login-form').addEventListener('submit', async event => {
   event.preventDefault();
-  const data = new FormData(event.currentTarget);
-  if (String(data.get('username')).trim() !== 'patio' || data.get('password') !== 'Andes2026') {
-    $('login-message').textContent = 'El usuario o la contraseña ingresados no son válidos.';
+  const form = event.currentTarget;
+  const data = new FormData(form);
+  const username = String(data.get('username')).trim();
+  const password = data.get('password');
+  try {
+    if (shared) {
+      const session = await backend('/auth/v1/token?grant_type=password', { email: username, password }, null);
+      rows = await rpc('staff_list', {}, session.access_token);
+      token = session.access_token;
+      loaded = true;
+    } else if (username !== 'patio' || password !== 'Andes2026') {
+      throw new Error('Credenciales locales no válidas.');
+    }
+  } catch {
+    $('login-message').textContent = 'Revisa tus credenciales y confirma que la cuenta tenga acceso a Trabajadores.';
     return;
   }
   staffSession = true;
   showRecentBookings();
-  event.currentTarget.reset();
+  form.reset();
   $('login-message').textContent = '';
   showView();
   render();
@@ -529,6 +613,12 @@ $('login-form').addEventListener('submit', event => {
 });
 $('logout').addEventListener('click', () => {
   staffSession = false;
+  token = null;
+  if (shared) {
+    rows = [];
+    loaded = false;
+    refreshShared();
+  }
   $('ops-message').textContent = '';
   $('notification-link').replaceChildren();
   $('notify-action').replaceChildren();
@@ -542,10 +632,10 @@ $('edit-date').addEventListener('change', loadEditTimes);
 $('edit-dock').addEventListener('change', loadEditTimes);
 $('edit-time').addEventListener('change', previewEdit);
 $('edit-cancel').addEventListener('click', () => $('edit-dialog').close());
-$('edit-form').addEventListener('submit', event => {
+$('edit-form').addEventListener('submit', async event => {
   event.preventDefault();
   if (!staffSession) return;
-  rows = read();
+  if (!shared) rows = read();
   const row = rows.find(item => item.id === editId && item.state === 'booked');
   const slot = Number($('edit-time').value);
   const dock = $('edit-dock').value;
@@ -554,6 +644,18 @@ $('edit-form').addEventListener('submit', event => {
     return;
   }
   const changed = row.slot !== slot || row.dock !== dock;
+  if (shared) {
+    try {
+      await rpc('reschedule', { id: row.id, dock, slot, oldDock: row.dock, oldSlot: row.slot });
+    } catch (error) {
+      $('edit-message').textContent = error.message;
+      return refreshShared();
+    }
+    $('edit-dialog').close();
+    $('ops-message').textContent = 'Horario actualizado · ' + row.plate;
+    if (changed) showNotification({ ...row, slot, dock });
+    return refreshShared();
+  }
   row.slot = slot;
   row.dock = dock;
   $('edit-dialog').close();
@@ -600,7 +702,18 @@ function showNotification(row) {
 
 $('notify-close').addEventListener('click', () => $('notify-dialog').close());
 
-function cancelReservation(id, plate, reference) {
+async function cancelReservation(id, plate, reference) {
+  if (shared) {
+    try {
+      const cancelled = await rpc('cancel', { id, plate, ref: reference }, null);
+      $('cancel-message').textContent = cancelled ? 'Reserva cancelada.' : 'La reserva ya no está disponible para cancelación.';
+      $('cancel-results').replaceChildren();
+      await refreshShared();
+    } catch (error) {
+      $('cancel-message').textContent = error.message;
+    }
+    return;
+  }
   rows = read();
   const index = rows.findIndex(row => row.id === id && row.state === 'booked' &&
     normalized(row.plate) === plate && row.ref.toUpperCase() === reference);
@@ -621,14 +734,25 @@ $('open-cancel').addEventListener('click', () => {
   $('cancel-dialog').showModal();
 });
 $('close-cancel').addEventListener('click', () => $('cancel-dialog').close());
-$('cancel-form').addEventListener('submit', event => {
+$('cancel-form').addEventListener('submit', async event => {
   event.preventDefault();
   const data = new FormData(event.currentTarget);
   const plate = normalized(String(data.get('plate')));
   const reference = String(data.get('reference')).trim().toUpperCase();
-  rows = read();
-  const matches = rows.filter(row => row.state === 'booked' && normalized(row.plate) === plate &&
-    row.ref.toUpperCase() === reference);
+  let matches;
+  if (shared) {
+    try {
+      const id = String(data.get('code')).trim();
+      matches = await rpc('find_cancel', { id, plate, ref: reference }, null);
+    } catch (error) {
+      $('cancel-message').textContent = error.message;
+      return;
+    }
+  } else {
+    rows = read();
+    matches = rows.filter(row => row.state === 'booked' && normalized(row.plate) === plate &&
+      row.ref.toUpperCase() === reference);
+  }
   $('cancel-message').textContent = matches.length
     ? 'Selecciona la reserva que deseas cancelar.'
     : 'No encontramos una reserva pendiente con esos datos.';
@@ -650,5 +774,12 @@ window.addEventListener('hashchange', () => {
   showView();
 });
 showView();
+if (shared) {
+  $('staff-user-label').textContent = 'Correo de trabajador';
+  $('login-form').elements.username.type = 'email';
+  $('cancel-code').hidden = false;
+  $('cancel-code').querySelector('input').required = true;
+  refreshShared();
+}
 render();
-setInterval(render, 15000);
+setInterval(shared ? refreshShared : render, 15000);
