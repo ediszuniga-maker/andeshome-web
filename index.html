@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AndesHome | Agenda de andenes</title>
+<meta name="description" content="Agenda de entregas y retiros para el centro de distribución AndesHome San Bernardo.">
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap masthead">
+    <a class="brand" href="#inicio"><span class="andes-logo" aria-hidden="true"></span><span>Andes<span class="brand-accent">Home</span></span></a>
+    <nav aria-label="Navegación principal">
+      <a href="#trabajadores" class="worker-link" id="worker-link">Trabajadores</a>
+      <a href="#contacto">Servicio al cliente</a>
+      <button type="button" class="nav-cancel" id="open-cancel">Cancelar hora</button>
+    </nav>
+  </div>
+</header>
+<main class="wrap" id="inicio">
+  <div id="carrier-view">
+  <section class="hero home-hero" aria-labelledby="home-title">
+    <p class="eyebrow">CENTRO DE DISTRIBUCIÓN SAN BERNARDO</p>
+    <h1 id="home-title">Andes<span>Home</span></h1>
+    <p class="hero-line">Evita esperas y agenda tu hora.</p>
+    <p>Selecciona el tipo de operación para consultar los horarios y andenes disponibles.</p>
+  </section>
+  <div class="operation-cards" aria-label="Reservar por tipo de operación">
+    <a class="operation-card" href="#agenda" data-operation="Entrega"><span class="operation-icon" aria-hidden="true">↓</span><strong>Recepción</strong><span>Agenda una hora para entregar mercadería.</span><span class="card-action">Agendar recepción</span></a>
+    <a class="operation-card" href="#agenda" data-operation="Retiro"><span class="operation-icon" aria-hidden="true">↑</span><strong>Retiro</strong><span>Agenda una hora para retirar mercadería.</span><span class="card-action">Agendar retiro</span></a>
+  </div>
+  <div class="info-band"><span id="available-count">—</span><span><strong id="queue-total">—</strong> camiones en espera</span><span>Hora de Santiago <strong id="clock">–:–</strong></span></div>
+  <div class="layout contact-layout">
+    <figure class="operation-photo">
+      <img id="operation-photo" src="recepcion.webp" alt="Descarga de mercadería en un andén">
+      <figcaption id="operation-caption">Recepción de mercadería</figcaption>
+    </figure>
+    <section class="panel schedule" id="agenda" aria-labelledby="agenda-title">
+      <div class="section-top"><h2 id="agenda-title">Programación de andén</h2><span>Bloques de 45 min</span></div>
+      <form id="booking">
+        <fieldset><legend>Tipo de movimiento</legend><div class="types"><label><input type="radio" name="type" value="Entrega" checked><span>Entrega de mercadería</span></label><label><input type="radio" name="type" value="Retiro"><span>Retiro de mercadería</span></label></div></fieldset>
+        <fieldset>
+          <legend>Fecha de la cita</legend>
+          <div class="month-controls">
+            <label for="booking-month">Mes</label>
+            <select id="booking-month"></select>
+            <div class="date-scroll-controls">
+              <button id="days-back" type="button" class="action" aria-label="Ver días anteriores" aria-controls="dates">‹</button>
+              <button id="days-forward" type="button" class="action" aria-label="Ver días siguientes" aria-controls="dates">›</button>
+            </div>
+          </div>
+          <div class="dates" id="dates" tabindex="0" role="group" aria-label="Días del mes"></div>
+        </fieldset>
+        <fieldset><legend>Horario</legend><div class="choices hours" id="slots"></div><p class="hint" id="slot-note"></p></fieldset>
+        <fieldset><legend>Andén</legend><div class="choices" id="dock-select"></div></fieldset>
+        <div class="details"><label>Nombre del transportista<input name="driver" autocomplete="name" required maxlength="80"></label><label>Patente<input name="plate" required maxlength="12" placeholder="Ej. AB-CD-12" autocomplete="off"></label><label>Orden de compra o guía de despacho<input name="reference" required maxlength="32" placeholder="Ej. OC-1048"></label><label>Canal de aviso<select name="channel"><option value="email">Correo electrónico</option><option value="whatsapp">WhatsApp</option></select></label><label>Correo electrónico<input type="email" name="email" autocomplete="email" maxlength="120" placeholder="nombre@empresa.cl"></label><label>Celular con WhatsApp<input type="tel" name="phone" autocomplete="tel" maxlength="24" placeholder="+56 9 1234 5678"></label></div><p class="hint">Completa el correo o celular del canal de aviso seleccionado.</p>
+        <div class="summary"><p id="summary">Selecciona un horario.</p><button class="primary" type="submit" id="reserve" disabled>Confirmar reserva</button></div>
+        <p id="booking-message" class="message" role="status"></p>
+      </form>
+    </section>
+  </div>
+    <section class="panel patio" id="patio" aria-labelledby="patio-title">
+      <div class="section-top"><h2 id="patio-title">Estado del patio</h2><span class="live">Actualización automática</span></div>
+      <p class="intro">Consulta la disponibilidad de cada andén y los tiempos estimados de atención según la ocupación y la fila de espera.</p>
+      <div id="patio-switch" class="switches" role="group" aria-label="Operación del patio"></div><div id="docks" class="dock-list"></div>
+      <p class="hint">Si la atención supera el bloque reservado, la proyección añade 15 minutos al tiempo estimado de liberación.</p>
+    </section>
+    <section class="customer" id="contacto" aria-labelledby="customer-title">
+      <div class="section-top"><div><h2 id="customer-title">Servicio al cliente</h2><p class="intro">Encuentra ayuda para gestionar tu visita al centro de distribución.</p></div></div>
+      <div class="support panel">
+        <details><summary>¿Cómo agendo una hora?</summary><p>Elige Recepción o Retiro, selecciona un andén y un horario disponible, e ingresa la patente y el número de orden o guía.</p></details>
+        <details><summary>¿Cómo cancelo mi reserva?</summary><p>Selecciona «Cancelar hora» e ingresa la misma patente y el número de orden o guía que usaste al reservar. Puedes cancelar antes de registrar la llegada.</p></details>
+        <details><summary>¿Dónde reviso la disponibilidad y los atrasos?</summary><p>Consulta <a href="#patio">Estado del patio</a> para ver qué andenes están libres y los atrasos estimados.</p></details>
+      </div>
+  <div class="overview contact-cards" aria-label="Datos de contacto">
+    <article class="overview-card"><span class="contact-icon" aria-hidden="true">☎</span><strong>+56 2 0000 0147</strong><span>Teléfono de atención</span></article>
+    <article class="overview-card"><span class="contact-icon" aria-hidden="true">@</span><strong>andenes@andeshome.example</strong><span>Correo de coordinación logística</span></article>
+    <a class="overview-card" href="https://www.google.com/maps/search/?api=1&amp;query=Duoc+UC+San+Bernardo+Freire+857" target="_blank" rel="noopener"><span class="contact-icon" aria-hidden="true">⌖</span><strong>Freire 857, San Bernardo</strong><span>Abrir ubicación en Google Maps</span></a>
+  </div>
+    <section class="location" aria-labelledby="map-title">
+      <p class="eyebrow">CÓMO LLEGAR</p><h2 id="map-title">Ubicación</h2>
+      <p>Duoc UC San Bernardo, Freire 857.</p>
+      <iframe title="Mapa de Duoc UC San Bernardo" src="https://maps.google.com/maps?q=Duoc%20UC%20San%20Bernardo%20Freire%20857&amp;output=embed" loading="lazy" referrerpolicy="no-referrer"></iframe>
+      <a href="https://www.google.com/maps/search/?api=1&amp;query=Duoc+UC+San+Bernardo+Freire+857" target="_blank" rel="noopener">Ver mapa ampliado</a>
+    </section>
+    </section>
+  </div>
+  <div id="trabajadores" hidden>
+    <section class="hero worker-hero">
+      <p class="eyebrow">OPERACIONES · CD SAN BERNARDO</p>
+      <h1><span>Panel</span> de trabajadores</h1>
+      <p>Administra la programación de andenes y registra los ingresos, la atención y las salidas.</p>
+      <a href="#patio">Consultar patio</a>
+    </section>
+    <section class="panel login-panel" id="staff-login" aria-labelledby="login-title">
+      <h2 id="login-title">Iniciar sesión</h2>
+      <form id="login-form">
+        <div class="details"><label>Usuario<input name="username" autocomplete="username" required></label><label>Contraseña<input name="password" type="password" autocomplete="current-password" required></label></div>
+        <button class="primary" type="submit">Ingresar</button>
+        <p id="login-message" class="message" role="status"></p>
+      </form>
+    </section>
+    <div id="staff-tools" hidden>
+    <div class="staff-toolbar"><span>Sesión de operaciones</span><button class="action" id="logout" type="button">Cerrar sesión</button></div>
+    <div class="overview" aria-label="Resumen de operaciones">
+      <article class="overview-card"><span class="card-label">Camiones dentro</span><strong id="inside-count">—</strong><span>En patio o en atención</span></article>
+      <article class="overview-card"><span class="card-label">Andenes ocupados</span><strong id="busy-count">—</strong><span>Camiones en atención</span></article>
+      <article class="overview-card"><span class="card-label">Mayor atraso estimado</span><strong id="delay-max">—</strong><span>Entre los vehículos en espera</span></article>
+    </div>
+    <section class="panel movements" id="movimientos" aria-labelledby="moves-title">
+    <div class="section-top"><div><h2 id="moves-title">Citas y movimientos</h2><p class="intro" id="staff-total"></p></div></div>
+    <div id="staff-switch" class="switches" role="group" aria-label="Operación de la cita"></div>
+    <div class="staff-filters details">
+      <label>Buscar<input id="search" type="search" placeholder="Nombre, patente o guía"></label>
+      <label>Fecha<input id="staff-date" type="date"></label>
+      <label>Andén<select id="staff-dock"></select></label>
+      <label>Estado<select id="filter"><option value="all">Todos</option><option value="booked">Programadas</option><option value="waiting">En espera</option><option value="serving">En atención</option><option value="done">Finalizadas</option><option value="cancelled">Canceladas</option></select></label>
+    </div>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Listado de camiones"><table><thead><tr><th>Camión</th><th>Operación</th><th>Horario reservado</th><th>Estado</th><th>Atraso estimado</th><th>Acción</th></tr></thead><tbody id="movelist"></tbody></table></div>
+    <p id="ops-message" class="message" role="status"></p><div id="notification-link"></div>
+  </section>
+  </div>
+  </div>
+  <footer><div><strong>AndesHome</strong><p>Freire 857, San Bernardo</p></div><a href="#contacto">Contacto</a><button type="button" id="reset" class="text-button" hidden>Restablecer registros</button></footer>
+</main>
+<dialog id="notify-dialog" aria-labelledby="notify-title" aria-describedby="notify-status">
+  <h2 id="notify-title">Notificar al transportista</h2>
+  <p class="hint" id="notify-status">La cita se actualizó. Revisa el aviso antes de enviarlo.</p>
+  <label class="notify-preview">Mensaje para el transportista<textarea id="notify-message" rows="5" readonly></textarea></label>
+  <p id="notify-recipient" class="hint"></p>
+  <div class="summary"><button class="action" id="notify-close" type="button">Cerrar</button><div id="notify-action"></div></div>
+</dialog>
+<dialog id="edit-dialog" aria-labelledby="edit-title">
+  <form id="edit-form">
+    <h2 id="edit-title">Reprogramar cita</h2>
+    <p id="edit-reservation" class="hint"></p>
+    <div class="details"><label>Fecha<input id="edit-date" type="date" required></label><label>Horario<select id="edit-time" required></select></label><label>Andén<select id="edit-dock" required></select></label></div><p id="edit-preview" class="hint"></p>
+    <p class="message" id="edit-message" role="status"></p>
+    <div class="summary"><button class="action" id="edit-cancel" type="button">Cancelar</button><button class="primary" type="submit">Guardar horario</button></div>
+  </form>
+</dialog>
+<dialog id="cancel-dialog" aria-labelledby="cancel-title">
+  <form id="cancel-form">
+    <h2 id="cancel-title">Cancelar hora</h2>
+    <p class="hint">Ingresa los datos que usaste al reservar.</p>
+    <div class="details">
+      <label>Patente<input name="plate" maxlength="12" required placeholder="AB-CD-12"></label>
+      <label>Orden de compra o guía de despacho<input name="reference" maxlength="32" required placeholder="OC-1048"></label>
+    </div>
+    <div class="summary"><button class="action" id="close-cancel" type="button">Cerrar</button><button class="primary" type="submit">Buscar reserva</button></div>
+    <p id="cancel-message" class="message" role="status"></p>
+    <div id="cancel-results" class="cancel-results"></div>
+  </form>
+</dialog>
+</body>
+</html>
